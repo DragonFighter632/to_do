@@ -1,0 +1,202 @@
+https://dartpad.dev/?theme=dark
+
+import 'package:flutter/material.dart';
+
+void main() => runApp(TodoApp());
+
+class Todo {
+  final int id;
+  String text;
+  bool editing;
+  Todo({required this.id, required this.text, this.editing = false});
+}
+
+class TodoApp extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'To‑Do',
+      theme: ThemeData(primarySwatch: Colors.blue),
+      home: TodoPage(),
+      debugShowCheckedModeBanner: false,
+    );
+  }
+}
+
+class TodoPage extends StatefulWidget {
+  @override
+  State<TodoPage> createState() => _TodoPageState();
+}
+
+class _TodoPageState extends State<TodoPage> {
+  final TextEditingController _newController = TextEditingController();
+  final List<Todo> _tasks = [];
+  final Map<int, TextEditingController> _editControllers = {};
+
+  void _addTask() {
+    final text = _newController.text.trim();
+    if (text.isEmpty) return;
+    final id = _tasks.isEmpty ? 1 : _tasks.last.id + 1;
+    setState(() {
+      _tasks.add(Todo(id: id, text: text));
+      _newController.clear();
+    });
+  }
+
+  void _deleteTask(int id) {
+    setState(() {
+      _tasks.removeWhere((t) => t.id == id);
+      _editControllers.remove(id)?.dispose();
+    });
+  }
+
+  void _startEdit(int id) {
+    setState(() {
+      for (var t in _tasks) t.editing = t.id == id ? true : false;
+      if (!_editControllers.containsKey(id)) {
+        final task = _tasks.firstWhere((t) => t.id == id);
+        _editControllers[id] = TextEditingController(text: task.text);
+      }
+    });
+  }
+
+  void _saveEdit(int id) {
+    final ctl = _editControllers[id];
+    if (ctl == null) return;
+    final newText = ctl.text.trim();
+    setState(() {
+      if (newText.isEmpty) {
+        _tasks.removeWhere((t) => t.id == id);
+        _editControllers.remove(id)?.dispose();
+      } else {
+        final t = _tasks.firstWhere((e) => e.id == id);
+        t.text = newText;
+        t.editing = false;
+      }
+    });
+  }
+
+  void _cancelEdit(int id) {
+    setState(() {
+      final t = _tasks.firstWhere((e) => e.id == id);
+      t.editing = false;
+      _editControllers[id]?.text = t.text;
+    });
+  }
+
+  @override
+  void dispose() {
+    _newController.dispose();
+    for (var ctl in _editControllers.values) {
+      ctl.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('To‑Do (DartPad)')),
+      body: Padding(
+        padding: const EdgeInsets.all(12.0),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _newController,
+                    decoration: const InputDecoration(
+                      labelText: 'Новая задача',
+                      border: OutlineInputBorder(),
+                    ),
+                    onSubmitted: (_) => _addTask(),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: _addTask,
+                  child: const Text('Добавить'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: _tasks.isEmpty
+                  ? const Center(child: Text('Список задач пуст.'))
+                  : ListView.builder(
+                      itemCount: _tasks.length,
+                      itemBuilder: (context, index) {
+                        final t = _tasks[index];
+                        if (t.editing) {
+                          final ctl = _editControllers.putIfAbsent(
+                            t.id,
+                            () => TextEditingController(text: t.text),
+                          );
+                          return Card(
+                            margin: const EdgeInsets.symmetric(vertical: 6),
+                            child: Padding(
+                              padding: const EdgeInsets.all(8.0),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: TextField(
+                                      controller: ctl,
+                                      autofocus: true,
+                                      decoration: const InputDecoration(
+                                        border: OutlineInputBorder(),
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.check,
+                                      color: Colors.green,
+                                    ),
+                                    onPressed: () => _saveEdit(t.id),
+                                    tooltip: 'Сохранить',
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.close),
+                                    onPressed: () => _cancelEdit(t.id),
+                                    tooltip: 'Отмена',
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        } else {
+                          return ListTile(
+                            title: Text('${t.id}. ${t.text}'),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.edit,
+                                    color: Colors.blue,
+                                  ),
+                                  onPressed: () => _startEdit(t.id),
+                                  tooltip: 'Редактировать',
+                                ),
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.delete,
+                                    color: Colors.red,
+                                  ),
+                                  onPressed: () => _deleteTask(t.id),
+                                  tooltip: 'Удалить',
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
